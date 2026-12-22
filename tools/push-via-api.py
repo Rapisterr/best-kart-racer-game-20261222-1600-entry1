@@ -91,7 +91,23 @@ def push_commit(sha):
     return commit["sha"]
 
 
+def bootstrap_if_empty():
+    """The Git Data API refuses empty repositories; seed one commit through
+    the Contents API, which the force-update below then replaces."""
+    try:
+        gh("GET", f"/repos/{OWNER}/{REPO}/git/refs/heads/main")
+        return
+    except RuntimeError:
+        pass
+    gh("PUT", f"/repos/{OWNER}/{REPO}/contents/.bootstrap", {
+        "message": "bootstrap",
+        "content": base64.b64encode(b"bootstrap\n").decode(),
+    })
+    print("bootstrapped empty repository")
+
+
 def main():
+    bootstrap_if_empty()
     shas = git("rev-list", "--reverse", "HEAD").splitlines()
     remote_head = None
     for sha in shas:
